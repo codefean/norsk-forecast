@@ -1,16 +1,34 @@
-html, body {
+html,
+body,
+#root {
   height: 100%;
+}
+
+body {
   margin: 0;
-  display: flex;
-  flex-direction: column;
 }
 
 .app-container {
   display: flex;
   flex-direction: column;
-  min-height: 100vh; /* Ensures the full viewport height */
+  min-height: 100vh;
+  min-height: 100dvh;
 }
 
 .main-content {
-  flex: 1; /* Pushes the footer down when there's little content */
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+
+/* The map page fills the screen under the header */
+.app-container.is-map-route {
+  height: 100vh;
+  height: 100dvh;
+  overflow: hidden;
+}
+
+.app-container.is-map-route .main-content {
+  min-height: 0;
+  position: relative;
 }

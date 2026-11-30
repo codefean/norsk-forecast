@@ -1,108 +1,101 @@
-/* ----------------------------- */
-/* Imports */
-/* ----------------------------- */
-@import 'mapbox-gl/dist/mapbox-gl.css';
-@import url('https://fonts.googleapis.com/css2?family=Open+Sans:wght@400;600;700&display=swap');
-
-/* ----------------------------- */
-/* Base Styles */
-/* ----------------------------- */
-body {
-  margin: 0;
-  font-family: 'Open Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen',
-    'Ubuntu', 'Cantarell', 'Fira Sans', 'Droid Sans', 'Helvetica Neue', sans-serif;
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
-  background-color: #f5f7fa;
-}
-
-code {
-  font-family: source-code-pro, Menlo, Monaco, Consolas, 'Courier New', monospace;
-}
-
-.no-scroll {
-  overflow: hidden;
-  height: 100%;
-}
-
-html, body {
-  margin: 0;
-  padding: 0;
-  height: 100%;
-}
-
-.map-container {
-  position: absolute;    
-  top: 0;
-  left: 0;
-  width: 100%;
-  height: 100dvh;    /* modern dynamic viewport height */
-  height: calc(var(--vh, 1vh) * 100); /* fallback for older browsers */
-  z-index: 0;           
-}
-
-/* ----------------------------- */
-/* Map Container & Wrapper */
-/* ----------------------------- */
-.weather-map-wrapper {
+/* Landslide map page: the map fills the space under the header */
+.landslide-map {
+  /* Map overlays: see-through, no drop shadows (same as the Alaska and Juneau map pages) */
+  --c-panel: rgba(4, 14, 24, 0.62);
+  --c-panel-border: rgba(255, 255, 255, 0.18);
+  --shadow: none;
   position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--c-bg-deep);
 }
 
-/* Ensure crosshair cursor on map by default */
-.mapboxgl-canvas {
-  cursor: crosshair !important;
+.landslide-map-canvas {
+  position: absolute;
+  inset: 0;
 }
 
-.map-container .mapboxgl-canvas {
-  cursor: crosshair !important;
+.landslide-map-canvas .mapboxgl-canvas {
+  cursor: crosshair;
 }
 
-/* Allow hover-based pointer for interactive layers */
-.mapboxgl-canvas.crosshair {
-  cursor: pointer !important;
+/* Mapbox zoom / compass buttons in the dark style */
+.landslide-map .mapboxgl-ctrl-top-right {
+  top: 4px;
+  right: 4px;
 }
 
-/* ----------------------------- */
-/* Scrollable Popups */
-/* ----------------------------- */
-.mapboxgl-popup-content {
-  font-family: 'Open Sans', sans-serif;
-  max-height: 300px; /* Tweakable */
-  overflow-y: auto;
-  overflow-x: hidden;
-  padding-right: 8px;
-  scrollbar-width: thin; /* Firefox */
-  scrollbar-color: #888 #2b2b2b; /* Firefox */
-  border-radius: 8px;
-  background-color: #000000;
-  border: none !important;
+.landslide-map .mapboxgl-ctrl-group {
+  background: var(--c-panel);
+  border: 1px solid var(--c-panel-border);
+  border-radius: 10px;
+  box-shadow: none;
+  overflow: hidden;
 }
 
-.mapboxgl-popup-tip{
-color: rgba(0,0,0,0.85)
-
+.landslide-map .mapboxgl-ctrl-group button {
+  width: 36px;
+  height: 36px;
 }
 
-.mapboxgl-popup-close-button { color: #ffffffb4 !important; }  /* white “X” */
-
-/* WebKit scrollbars (Chrome, Edge, Safari) */
-.mapboxgl-popup-content::-webkit-scrollbar {
-  width: 6px;
+.landslide-map .mapboxgl-ctrl-group button + button {
+  border-top: 1px solid var(--c-panel-border);
 }
 
-.mapboxgl-popup-content::-webkit-scrollbar-thumb {
-  background-color: #888;
-  border-radius: 4px;
+.landslide-map .mapboxgl-ctrl-group button .mapboxgl-ctrl-icon {
+  filter: invert(1) brightness(1.4);
 }
 
-.mapboxgl-popup-content::-webkit-scrollbar-thumb:hover {
-  background-color: #aaa;
+.landslide-map .mapboxgl-ctrl-group button:hover {
+  background: rgba(255, 255, 255, 0.08);
 }
 
-.mapboxgl-popup-content::-webkit-scrollbar-track {
-  background: transparent;
+.landslide-map .mapboxgl-ctrl-scale {
+  background: var(--c-panel);
+  border-color: var(--c-text-2);
+  color: var(--c-text-2);
+  font-family: var(--font-body);
 }
 
-footer {
-  display: none !important;
+/* Loading pill, top centre */
+.map-loading {
+  position: absolute;
+  top: 16px;
+  left: 50%;
+  z-index: 12;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 16px;
+  border-radius: 999px;
+  background: var(--c-panel);
+  border: 1px solid var(--c-panel-border);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+  color: var(--c-text-2);
+  font-size: 14px;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+.map-loading-spinner {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 255, 255, 0.2);
+  border-top-color: var(--c-accent);
+  animation: map-spin 0.9s linear infinite;
+}
+
+@keyframes map-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (max-width: 860px) {
+  .landslide-map .mapboxgl-ctrl-bottom-left .mapboxgl-ctrl-scale {
+    display: none;
+  }
 }

@@ -1,0 +1,77 @@
+/* First-visit welcome card, bottom-centre of the map */
+.intro-card {
+  position: absolute;
+  left: 50%;
+  bottom: 40px;
+  z-index: 15;
+  width: min(460px, calc(100% - 32px));
+  padding: 22px 24px;
+  border-radius: var(--radius-lg);
+  background: var(--c-panel);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+  border: 1px solid var(--c-line-strong);
+  box-shadow: var(--shadow);
+  transform: translateX(-50%);
+  animation: intro-in 0.35s ease;
+}
+
+@keyframes intro-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 12px);
+  }
+}
+
+.intro-card-badge {
+  display: inline-block;
+  margin-bottom: 10px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid rgba(111, 211, 232, 0.45);
+  color: var(--c-accent);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.intro-card h2 {
+  margin: 0 0 8px;
+  font-size: 20px;
+  font-weight: 600;
+}
+
+.intro-card p {
+  margin: 0 0 10px;
+  font-size: 15px;
+  line-height: 1.6;
+  color: var(--c-text-2);
+}
+
+.intro-card strong {
+  color: var(--c-text);
+}
+
+.intro-card-small {
+  font-size: 14px !important;
+  color: var(--c-muted) !important;
+}
+
+.intro-card-button {
+  margin-top: 6px;
+  min-height: 44px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .intro-card {
+    animation: none;
+  }
+}
+
+@media (max-width: 860px) {
+  .intro-card {
+    bottom: 84px;
+    padding: 18px;
+  }
+}

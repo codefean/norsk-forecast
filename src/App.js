@@ -1,5 +1,5 @@
-import React from "react";
-import { HashRouter as Router, Routes, Route } from "react-router-dom";
+import React, { useEffect } from "react";
+import { HashRouter as Router, Routes, Route, Navigate, useLocation } from "react-router-dom";
 
 import LandslideMap from "./pages/weatherMap";
 import About from "./pages/About";
@@ -8,40 +8,45 @@ import Footer from "./components/Footer";
 
 import "./App.css";
 
-const useDocumentTitle = (title) => {
-  React.useEffect(() => {
-    document.title = title;
+const SITE = "Norsk Landslide Map";
+
+const Page = ({ title, children }) => {
+  useEffect(() => {
+    document.title = title ? `${title} · ${SITE}` : SITE;
   }, [title]);
+  return children;
 };
 
-const MapPage = () => {
-  useDocumentTitle("Norsk Landslide Forecast");
-  return <LandslideMap />;
-};
+// The map fills the screen under the header (no footer, no page scroll)
+const Layout = () => {
+  const { pathname } = useLocation();
+  const isMap = !pathname.startsWith("/om");
 
-const AboutPage = () => {
-  useDocumentTitle("About · Norsk Landslide Forecast");
-  return <About />;
-};
-
-const App = () => {
   return (
-    <Router>
-      <div className="app-container">
-        <Header />
-        <main className="main-content">
-          <Routes>
-            <Route path="/" element={<MapPage />} />
-            <Route path="/norsk-forecast" element={<MapPage />} />
-            <Route path="/weatherMap" element={<MapPage />} />
-            <Route path="/about" element={<AboutPage />} />
-            <Route path="*" element={<MapPage />} />
-          </Routes>
-        </main>
-        <Footer />
-      </div>
-    </Router>
+    <div className={`app-container ${isMap ? "is-map-route" : ""}`}>
+      <Header />
+      <main className="main-content">
+        <Routes>
+          <Route path="/" element={<Page title="Kart"><LandslideMap /></Page>} />
+          <Route path="/kart" element={<Navigate to="/" replace />} />
+          <Route path="/om" element={<Page title="Om"><About /></Page>} />
+          {/* old addresses */}
+          <Route path="/weatherMap" element={<Navigate to="/" replace />} />
+          <Route path="/norsk-forecast" element={<Navigate to="/" replace />} />
+          <Route path="/about" element={<Navigate to="/om" replace />} />
+          <Route path="/About" element={<Navigate to="/om" replace />} />
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Routes>
+      </main>
+      {!isMap && <Footer />}
+    </div>
   );
 };
+
+const App = () => (
+  <Router>
+    <Layout />
+  </Router>
+);
 
 export default App;

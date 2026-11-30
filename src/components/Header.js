@@ -1,50 +1,25 @@
-import React, { useState } from "react";
+import React from "react";
 import { NavLink } from "react-router-dom";
 import "./Header.css";
 
-const Header = () => {
-  const [isMenuOpen, setIsMenuOpen] = useState(false);
+const Header = () => (
+  <header className="site-header">
+    <div className="site-header-inner">
+      <NavLink to="/" className="site-brand" aria-label="Norsk Landslide Map, til kartet">
+        <span className="site-brand-title">Norsk Landslide Map</span>
+        <span className="site-brand-beta">Beta</span>
+      </NavLink>
 
-  const closeMenu = () => setIsMenuOpen(false);
-
-  return (
-    <header className="header">
-      <button
-        className="menu-toggle"
-        aria-label={isMenuOpen ? "Close menu" : "Open menu"}
-        onClick={() => setIsMenuOpen(!isMenuOpen)}
-      >
-        {isMenuOpen ? "✖" : "☰"}
-      </button>
-
-      <nav className={`nav-links ${isMenuOpen ? "open" : ""}`}>
-        <NavLink
-          to="/weatherMap"
-          className={({ isActive }) =>
-            `nav-item ${isActive ? "active-link" : ""}`
-          }
-          onClick={closeMenu}
-        >
-          Map
+      <nav className="site-nav" aria-label="Hovedmeny">
+        <NavLink to="/" end className={({ isActive }) => `site-nav-link ${isActive ? "is-active" : ""}`}>
+          Kart
         </NavLink>
-        <NavLink
-          to="/About"
-          className={({ isActive }) =>
-            `nav-item ${isActive ? "active-link" : ""}`
-          }
-          onClick={closeMenu}
-        >
-          About
+        <NavLink to="/om" className={({ isActive }) => `site-nav-link ${isActive ? "is-active" : ""}`}>
+          Om
         </NavLink>
       </nav>
-
-<div className="header-title">
-  <h1>
-    Norsk Landslide Forecast <span className="beta-text">| Beta</span>
-  </h1>
-</div>
-    </header>
-  );
-};
+    </div>
+  </header>
+);
 
 export default Header;

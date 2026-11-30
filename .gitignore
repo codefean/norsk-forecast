@@ -5,3 +5,9 @@ build/
 .env.local
 .DS_Store
 npm-debug.log*
+
+# local backup made before the redesign
+_backup-*.tar.gz
+
+# local environment files (test keys)
+.env*.local

@@ -1,0 +1,268 @@
+/* "Merk viktige steder": panel section, pins on the map, and the placing hint */
+.places-intro {
+  margin: 0 0 12px;
+  font-size: 13.5px;
+  line-height: 1.55;
+  color: var(--c-text-2);
+}
+
+.places-add {
+  width: 100%;
+  min-height: 42px;
+  font-size: 15px;
+}
+
+.places-hint {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: rgba(111, 211, 232, 0.12);
+  border: 1px solid rgba(111, 211, 232, 0.4);
+  font-size: 14px;
+  color: var(--c-text);
+}
+
+.places-form fieldset {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.places-form legend {
+  margin-bottom: 8px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--c-text);
+}
+
+.places-cats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.places-cats label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 38px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--c-line-strong);
+  font-size: 13px;
+  line-height: 1.25;
+  color: var(--c-text-2);
+  cursor: pointer;
+}
+
+.places-cats label.is-selected {
+  border-color: var(--c-accent);
+  background: rgba(111, 211, 232, 0.1);
+  color: var(--c-text);
+}
+
+.places-cats label:focus-within {
+  outline: 2px solid var(--c-accent);
+  outline-offset: 1px;
+}
+
+.places-cats input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.places-cat-dot {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  border: 1.5px solid #fff;
+}
+
+.places-note {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 12px;
+  font-size: 13px;
+  color: var(--c-muted);
+}
+
+.places-note input {
+  height: 40px;
+  padding: 0 12px;
+  border-radius: 10px;
+  border: 1px solid var(--c-line-strong);
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--c-text);
+  font: 400 15px var(--font-body);
+}
+
+.places-note input:focus {
+  border-color: var(--c-accent);
+  outline: none;
+}
+
+.places-hazard {
+  margin: 12px 0;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.05);
+  font-size: 13px;
+  color: var(--c-text-2);
+}
+
+.places-hazard.is-inside {
+  background: rgba(215, 48, 39, 0.16);
+  color: #ffb3ae;
+}
+
+.places-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+}
+
+.places-actions .btn {
+  min-height: 40px;
+  font-size: 14px;
+}
+
+.places-link {
+  padding: 4px 0;
+  border: 0;
+  background: none;
+  color: var(--c-accent);
+  font: 600 13.5px var(--font-body);
+  cursor: pointer;
+}
+
+.places-link:hover {
+  color: var(--c-accent-hover);
+  text-decoration: underline;
+}
+
+.places-summary {
+  margin-top: 14px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid var(--c-line);
+}
+
+.places-summary p {
+  margin: 0 0 4px;
+  font-size: 14px;
+  color: var(--c-text-2);
+}
+
+.places-summary strong {
+  color: var(--c-text);
+}
+
+.places-import {
+  margin-top: 10px;
+}
+
+.places-message {
+  margin: 6px 0 0;
+  font-size: 13px;
+  color: var(--c-text-2);
+}
+
+.places-note-small {
+  margin: 10px 0 0;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--c-muted);
+}
+
+/* Pins on the map: a teardrop in the category colour */
+.place-pin {
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 2px solid #fff;
+  border-radius: 50% 50% 50% 0;
+  background: var(--pin);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45);
+  transform: rotate(-45deg);
+  cursor: pointer;
+}
+
+.place-pin:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 3px;
+}
+
+.place-remove {
+  margin-top: 6px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--c-line-strong);
+  background: transparent;
+  color: var(--c-text);
+  font: 600 13px var(--font-body);
+  cursor: pointer;
+}
+
+.place-remove:hover {
+  border-color: #ff8a80;
+  color: #ff8a80;
+}
+
+/* While placing a pin */
+.landslide-map-canvas .mapboxgl-canvas.is-placing {
+  cursor: copy;
+}
+
+.placing-hint {
+  position: absolute;
+  left: 50%;
+  bottom: 28px;
+  z-index: 14;
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px 10px 16px;
+  border-radius: 999px;
+  background: var(--c-panel);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+  border: 1px solid var(--c-accent);
+  box-shadow: var(--shadow);
+  color: var(--c-text);
+  font-size: 14px;
+  transform: translateX(-50%);
+  white-space: nowrap;
+}
+
+.placing-hint button {
+  min-height: 32px;
+  padding: 0 12px;
+  border-radius: 999px;
+  border: 1px solid var(--c-line-strong);
+  background: transparent;
+  color: var(--c-text);
+  font: 600 13px var(--font-body);
+  cursor: pointer;
+}
+
+.placing-hint-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--c-accent);
+  animation: placing-pulse 1.2s ease-in-out infinite;
+}
+
+@keyframes placing-pulse {
+  50% {
+    opacity: 0.3;
+  }
+}

@@ -1,232 +1,144 @@
+// glaciers.js: glacier outlines for mainland Norway and Svalbard (RGI 7.0, Mapbox tilesets),
+// with a hover highlight and name card. Visibility is controlled from the map page.
 import { useEffect } from "react";
 import mapboxgl from "mapbox-gl";
-import "./glaciers.css";
+import { placeMode } from "./placeMode";
+import { ZONE_LAYER_IDS, EVENT_LAYER_IDS } from "./landslide";
 
-export const glacierTileset = {
-  url: "mapbox://mapfean.bmdn0gwv",
-  sourceLayer: "scandi_glaciers2",
-  sourceId: "glaciers_scandi",
+export const GLACIER_SOURCES = [
+  { url: "mapbox://mapfean.bmdn0gwv", sourceLayer: "scandi_glaciers2", sourceId: "glaciers_scandi", fillId: "glacier-fill-scandi", highlightId: "glacier-hover-scandi" },
+  { url: "mapbox://mapfean.38aaq5bo", sourceLayer: "svallbard_glaciers2", sourceId: "glaciers_svalbard", fillId: "glacier-fill-svalbard", highlightId: "glacier-hover-svalbard" },
+];
+
+export const GLACIER_COLOR = "#2ba0ff";
+
+const FILL_IDS = GLACIER_SOURCES.map((s) => s.fillId);
+const ALL_IDS = GLACIER_SOURCES.flatMap((s) => [s.fillId, s.highlightId]);
+const NO_MATCH = ["==", ["get", "glims_id"], ""];
+
+export const glacierName = (props = {}) => {
+  const name = (props.glac_name || props.GLAC_NAME || "").trim();
+  if (name) return name;
+  if (props.glims_id) return `Isbre ${String(props.glims_id).trim()}`;
+  return "Navnløs isbre";
 };
 
-export const glacierTileset2 = {
-  url: "mapbox://mapfean.38aaq5bo",
-  sourceLayer: "svallbard_glaciers2",
-  sourceId: "glaciers_svalbard",
+const glacierCard = (props = {}) => {
+  const area = Number(props.area_km2);
+  const slope = Number(props.slope_deg);
+  const zmax = Number(props.zmax_m);
+  const stats = [
+    Number.isFinite(area) && `<div class="popup-stat"><span>Areal</span><strong>${area.toFixed(2).replace(".", ",")} km²</strong></div>`,
+    Number.isFinite(slope) && `<div class="popup-stat"><span>Helning</span><strong>${slope.toFixed(1).replace(".", ",")}°</strong></div>`,
+    Number.isFinite(zmax) && `<div class="popup-stat"><span>Høyeste punkt</span><strong>${Math.round(zmax)} moh.</strong></div>`,
+  ]
+    .filter(Boolean)
+    .join("");
+  return `
+    <div class="map-popup-body" style="--accent:${GLACIER_COLOR}">
+      <span class="popup-eyebrow">Isbre</span>
+      <h4>${glacierName(props).replace(/</g, "&lt;")}</h4>
+      ${stats ? `<div class="popup-stats popup-stats-3">${stats}</div>` : ""}
+    </div>`;
 };
 
-export const FILL_LAYER_ID_1 = "glacier-fill-scandi";
-export const FILL_LAYER_ID_2 = "glacier-fill-svalbard";
-const HIGHLIGHT_LAYER_ID = "glacier-hover-highlight-scandi";
-const HIGHLIGHT_LAYER_ID_2 = "glacier-hover-highlight-svalbard";
-
-const getGlacierLabel = (props = {}) => {
-  if (props?.glac_name && props.glac_name.trim() !== "") {
-    return props.glac_name.trim();
-  }
-  if (props?.GLAC_NAME && props.GLAC_NAME.trim() !== "") {
-    return props.GLAC_NAME.trim();
-  }
-  if (props?.glims_id && props.glims_id.trim() !== "") {
-    return `GLIMS ${props.glims_id.trim()}`;
-  }
-  return "Ukjent";
-};
-
-export function useGlacierLayer({ mapRef }) {
+export function useGlacierLayer({ mapRef, readyMap, show = true }) {
   useEffect(() => {
     const map = mapRef?.current;
-    if (!map) return;
+    if (!map || readyMap !== map) return undefined;
 
-    let clickPopup = null;
-    const isTouchDevice =
-      "ontouchstart" in window || navigator.maxTouchPoints > 0;
-
-    const addTileset = ({ url, sourceId, sourceLayer, fillId }) => {
-      if (!map.getSource(sourceId)) {
-        map.addSource(sourceId, { type: "vector", url });
-      }
-
+    GLACIER_SOURCES.forEach(({ url, sourceId, sourceLayer, fillId, highlightId }) => {
+      if (!map.getSource(sourceId)) map.addSource(sourceId, { type: "vector", url });
       if (!map.getLayer(fillId)) {
         map.addLayer({
           id: fillId,
           type: "fill",
           source: sourceId,
           "source-layer": sourceLayer,
-          paint: {
-            "fill-color": "#2ba0ff",
-            "fill-opacity": 0.4,
-          },
+          paint: { "fill-color": GLACIER_COLOR, "fill-opacity": 0.35 },
         });
       }
+      if (!map.getLayer(highlightId)) {
+        map.addLayer({
+          id: highlightId,
+          type: "line",
+          source: sourceId,
+          "source-layer": sourceLayer,
+          filter: NO_MATCH,
+          paint: { "line-color": "#ffffff", "line-width": 2 },
+        });
+      }
+    });
+
+    const hoverPopup = new mapboxgl.Popup({ closeButton: false, closeOnClick: false, offset: 12, className: "map-popup map-popup-hover" });
+    let clickPopup = null;
+
+    const glacierAt = (point) => {
+      if (map.getLayoutProperty(FILL_IDS[0], "visibility") === "none") return null;
+      // a hazard zone or landslide event at this spot takes priority (it has its own popup)
+      const hazardLayers = [...EVENT_LAYER_IDS, ...ZONE_LAYER_IDS].filter(
+        (id) => map.getLayer(id) && map.getLayoutProperty(id, "visibility") !== "none",
+      );
+      if (hazardLayers.length && map.queryRenderedFeatures(point, { layers: hazardLayers }).length) return null;
+      return map.queryRenderedFeatures(point, { layers: FILL_IDS })[0] || null;
     };
 
-    const onLoad = async () => {
-      addTileset({ ...glacierTileset, fillId: FILL_LAYER_ID_1 });
-      addTileset({ ...glacierTileset2, fillId: FILL_LAYER_ID_2 });
-
-      map.setLayoutProperty(FILL_LAYER_ID_1, "visibility", "visible");
-      map.setLayoutProperty(FILL_LAYER_ID_2, "visibility", "visible");
-
-      if (!map.getLayer(HIGHLIGHT_LAYER_ID)) {
-        map.addLayer({
-          id: HIGHLIGHT_LAYER_ID,
-          type: "fill",
-          source: glacierTileset.sourceId,
-          "source-layer": glacierTileset.sourceLayer,
-          paint: {
-            "fill-color": "#004d80",
-            "fill-opacity": 0.7,
-          },
-          filter: ["==", "glims_id", ""],
-        });
-
-        map.addLayer({
-          id: HIGHLIGHT_LAYER_ID_2,
-          type: "fill",
-          source: glacierTileset2.sourceId,
-          "source-layer": glacierTileset2.sourceLayer,
-          paint: {
-            "fill-color": "#004d80",
-            "fill-opacity": 0.7,
-          },
-          filter: ["==", "glims_id", ""],
-        });
-      }
-
-      if (!isTouchDevice) {
-        const hoverPopup = new mapboxgl.Popup({
-          closeButton: false,
-          closeOnClick: false,
-          offset: 10,
-          className: "glacier-popup",
-        });
-
-        map.on("mousemove", (e) => {
-          const features = map.queryRenderedFeatures(e.point, {
-            layers: [FILL_LAYER_ID_1, FILL_LAYER_ID_2],
-          });
-
-          if (!features.length) {
-            map.setFilter(HIGHLIGHT_LAYER_ID, ["==", "glims_id", ""]);
-            map.setFilter(HIGHLIGHT_LAYER_ID_2, ["==", "glims_id", ""]);
-            hoverPopup.remove();
-            return;
-          }
-
-          const feature = features[0];
-          const props = feature.properties;
-
-          if (props?.glims_id) {
-            map.setFilter(HIGHLIGHT_LAYER_ID, ["==", "glims_id", props.glims_id]);
-            map.setFilter(HIGHLIGHT_LAYER_ID_2, ["==", "glims_id", props.glims_id]);
-          }
-
-          const glacLabel = getGlacierLabel(props);
-          const area =
-            props?.area_km2 && !isNaN(props.area_km2)
-              ? parseFloat(props.area_km2).toFixed(2)
-              : "N/A";
-          const slope =
-            props?.slope_deg && !isNaN(props.slope_deg)
-              ? parseFloat(props.slope_deg).toFixed(1)
-              : "N/A";
-          const zmax =
-            props?.zmax_m && !isNaN(props.zmax_m)
-              ? `${parseInt(props.zmax_m, 10)} m`
-              : "N/A";
-
-          const popupHTML = `
-            <div class="glacier-label">
-              <h4>${glacLabel !== "Ukjent" ? glacLabel : "Ukjent isbre"}</h4>
-              <div class="stats">
-                <div><strong>${area}</strong> km²</div>
-                <div><strong>${slope}°</strong> slope</div>
-                <div><strong>${zmax}</strong> max elev</div>
-              </div>
-            </div>
-          `;
-
-          hoverPopup.setLngLat(e.lngLat).setHTML(popupHTML).addTo(map);
-        });
-
-        map.on("mouseleave", FILL_LAYER_ID_1, () => {
-          map.setFilter(HIGHLIGHT_LAYER_ID, ["==", "glims_id", ""]);
-          hoverPopup.remove();
-        });
-        map.on("mouseleave", FILL_LAYER_ID_2, () => {
-          map.setFilter(HIGHLIGHT_LAYER_ID_2, ["==", "glims_id", ""]);
-          hoverPopup.remove();
-        });
-      }
-
-      map.on("click", [FILL_LAYER_ID_1, FILL_LAYER_ID_2], async (e) => {
-        const features = map.queryRenderedFeatures(e.point, {
-          layers: [FILL_LAYER_ID_1, FILL_LAYER_ID_2],
-        });
-        if (!features.length) return;
-
-        const feature = features[0];
-        const props = feature.properties;
-        const glacLabel = getGlacierLabel(props);
-        const area =
-          props?.area_km2 && !isNaN(props.area_km2)
-            ? parseFloat(props.area_km2).toFixed(2)
-            : "N/A";
-        const slope =
-          props?.slope_deg && !isNaN(props.slope_deg)
-            ? parseFloat(props.slope_deg).toFixed(1)
-            : "N/A";
-        const zmax =
-          props?.zmax_m && !isNaN(props.zmax_m)
-            ? `${parseInt(props.zmax_m, 10)} m`
-            : "N/A";
-
-        if (clickPopup) {
-          clickPopup.remove();
-          clickPopup = null;
-        }
-
-        clickPopup = new mapboxgl.Popup({
-          className: "glacier-popup glacier-click-popup",
-          closeButton: true,
-          closeOnClick: false,
-          anchor: "top",
-          offset: [0, -10],
-        })
-          .setLngLat(e.lngLat)
-          .setHTML(`
-            <div class="glacier-label">
-              <h4>${glacLabel !== "Ukjent" ? glacLabel : "Ukjent isbre"}</h4>
-              <div class="stats">
-                <div><strong>${area}</strong> km²</div>
-                <div><strong>${slope}°</strong> slope</div>
-                <div><strong>${zmax}</strong> max elev</div>
-              </div>
-            </div>
-          `)
-          .addTo(map);
-      });
-
-      map.on("click", (e) => {
-        const features = map.queryRenderedFeatures(e.point, {
-          layers: [FILL_LAYER_ID_1, FILL_LAYER_ID_2],
-        });
-
-        if (!features.length && clickPopup) {
-          clickPopup.remove();
-          clickPopup = null;
-        }
-      });
+    const setHighlight = (id) => {
+      GLACIER_SOURCES.forEach(({ highlightId }) =>
+        map.setFilter(highlightId, id ? ["==", ["get", "glims_id"], id] : NO_MATCH),
+      );
     };
 
-    if (map.isStyleLoaded()) {
-      onLoad();
-    } else {
-      map.on("load", onLoad);
-    }
+    const onMove = (e) => {
+      if (placeMode.active) return;
+      // over a pin or another popup rather than the map itself
+      const feature = e.originalEvent?.target === map.getCanvas() ? glacierAt(e.point) : null;
+      if (!feature) {
+        setHighlight(null);
+        hoverPopup.remove();
+        return;
+      }
+      setHighlight(feature.properties?.glims_id || null);
+      hoverPopup.setLngLat(e.lngLat).setHTML(glacierCard(feature.properties)).addTo(map);
+    };
+
+    const onClick = (e) => {
+      // ignore clicks on pins and popups, and while a place is being marked
+      if (placeMode.active || e.originalEvent?.target !== map.getCanvas()) return;
+      const feature = glacierAt(e.point);
+      if (!feature) return;
+      hoverPopup.remove();
+      if (clickPopup) clickPopup.remove();
+      clickPopup = new mapboxgl.Popup({ closeButton: true, closeOnClick: true, offset: 12, className: "map-popup" })
+        .setLngLat(e.lngLat)
+        .setHTML(glacierCard(feature.properties))
+        .addTo(map);
+    };
+
+    const onLeave = () => {
+      setHighlight(null);
+      hoverPopup.remove();
+    };
+
+    const hasHover = window.matchMedia("(hover: hover)").matches;
+    if (hasHover) map.on("mousemove", onMove);
+    map.on("click", onClick);
+    // keep the canvas: on leaving the page the map is removed before this cleanup runs
+    const canvas = map.getCanvas();
+    canvas.addEventListener("mouseleave", onLeave);
 
     return () => {
-      map.off("load", onLoad);
+      map.off("mousemove", onMove);
+      map.off("click", onClick);
+      canvas.removeEventListener("mouseleave", onLeave);
+      hoverPopup.remove();
+      if (clickPopup) clickPopup.remove();
     };
-  }, [mapRef]);
+  }, [mapRef, readyMap]);
+
+  useEffect(() => {
+    const map = mapRef?.current;
+    if (!map || readyMap !== map) return;
+    ALL_IDS.forEach((id) => map.getLayer(id) && map.setLayoutProperty(id, "visibility", show ? "visible" : "none"));
+  }, [mapRef, readyMap, show]);
 }

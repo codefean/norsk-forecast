@@ -1,20 +1,30 @@
-import React, { useState } from "react";
+// search.js: find a glacier (by name or GLIMS ID) or a place (Mapbox geocoding, Norway and Sweden)
+import React, { useEffect, useRef, useState } from "react";
 import mapboxgl from "mapbox-gl";
+import { GLACIER_SOURCES, glacierName } from "./glaciers";
 import "./search-bar.css";
 
-// Vector sources added by useGlacierLayer
-const GLACIER_SOURCES = [
-  { sourceID: "glaciers_scandi", sourceLayer: "scandi_glaciers2" },
-  { sourceID: "glaciers_svalbard", sourceLayer: "svallbard_glaciers2" },
-];
+const GEOCODE_DELAY_MS = 250;
+
+const geocode = async (text, limit) => {
+  const url = `https://api.mapbox.com/geocoding/v5/mapbox.places/${encodeURIComponent(text)}.json?country=no,se&language=nb&limit=${limit}&access_token=${mapboxgl.accessToken}`;
+  const res = await fetch(url);
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  return (await res.json()).features || [];
+};
 
 const SearchBar = ({ mapRef }) => {
   const [searchQuery, setSearchQuery] = useState("");
   const [suggestions, setSuggestions] = useState([]);
+  const [activeIndex, setActiveIndex] = useState(-1);
+  const [message, setMessage] = useState("");
+  const geocodeTimer = useRef(null);
+  const requestId = useRef(0);
+
+  useEffect(() => () => clearTimeout(geocodeTimer.current), []);
 
 
-  const labelFor = (props = {}) =>
-    props.glac_name || props.GLAC_NAME || props.name || props.glims_id || "Unknown glacier";
+  const labelFor = (props = {}) => glacierName(props);
 
   const normalizeKey = (props = {}) =>
     (props.glims_id || props.glac_name || props.GLAC_NAME || props.name || "")
@@ -70,9 +80,9 @@ const SearchBar = ({ mapRef }) => {
 
   const queryAllGlacierFeatures = (map) => {
     let feats = [];
-    for (const { sourceID, sourceLayer } of GLACIER_SOURCES) {
+    for (const { sourceId, sourceLayer } of GLACIER_SOURCES) {
       try {
-        const part = map.querySourceFeatures(sourceID, { sourceLayer });
+        const part = map.querySourceFeatures(sourceId, { sourceLayer });
         if (Array.isArray(part)) feats = feats.concat(part);
       } catch {
         // Source might not be loaded yet — skip
@@ -98,6 +108,7 @@ const SearchBar = ({ mapRef }) => {
 
     const q = searchQuery.trim().toLowerCase();
     if (!q) return;
+    setMessage("");
 
     // Glacier name/ID first
     const all = dedupeGlaciers(queryAllGlacierFeatures(map));
@@ -108,35 +119,33 @@ const SearchBar = ({ mapRef }) => {
     if (glacier) {
       const bounds = getFeatureBounds(glacier);
       if (bounds) {
-        map.fitBounds(bounds, { padding: 40, maxZoom: 12 });
+        map.fitBounds(bounds, { padding: 60, maxZoom: 12 });
+        setSuggestions([]);
         return;
       }
     }
 
-    // Otherwise geocode the address (Norway/Sweden)
+    // Otherwise look up the place (Norway/Sweden)
     try {
-      const res = await fetch(
-        `https://api.mapbox.com/geocoding/v5/mapbox.places/${encodeURIComponent(
-          searchQuery
-        )}.json?country=no,se&limit=1&access_token=${mapboxgl.accessToken}`
-      );
-      const data = await res.json();
-      if (data.features?.length > 0) {
-        const [lon, lat] = data.features[0].center;
-        map.flyTo({ center: [lon, lat], zoom: 13.3, speed: 2 });
+      const [place] = await geocode(searchQuery, 1);
+      if (place) {
+        map.flyTo({ center: place.center, zoom: 13.3, speed: 2 });
+        setSuggestions([]);
         return;
       }
     } catch (err) {
-      console.error("Geocoding failed:", err);
+      console.error("Stedssøk feilet:", err);
     }
 
-    alert("No results found.");
+    setMessage("Ingen treff. Prøv et annet navn.");
   };
 
   const updateSuggestions = async (value) => {
     setSearchQuery(value);
     const q = value.trim().toLowerCase();
     if (!q) {
+      clearTimeout(geocodeTimer.current);
+      requestId.current += 1;
       setSuggestions([]);
       return;
     }
@@ -172,71 +181,106 @@ const SearchBar = ({ mapRef }) => {
         };
       });
 
-    // Address suggestions
-    let addressMatches = [];
-    try {
-      const res = await fetch(
-        `https://api.mapbox.com/geocoding/v5/mapbox.places/${encodeURIComponent(
-          value
-        )}.json?country=no,se&limit=3&access_token=${mapboxgl.accessToken}`
-      );
-      const data = await res.json();
-      addressMatches =
-        data.features?.map((f) => ({
-          type: "address",
-          key: `a:${f.id}`,
-          label: f.place_name,
-          coords: f.center,
-        })) || [];
-    } catch (err) {
-      console.error("Geocoding suggestion failed:", err);
-    }
+    setSuggestions(glacierMatches);
+    setActiveIndex(-1);
 
-    setSuggestions([...glacierMatches, ...addressMatches]);
+    // Place suggestions, once typing pauses
+    clearTimeout(geocodeTimer.current);
+    const id = ++requestId.current;
+    geocodeTimer.current = setTimeout(async () => {
+      try {
+        const places = await geocode(value, 3);
+        if (id !== requestId.current) return; // a newer search has started
+        setSuggestions([
+          ...glacierMatches,
+          ...places.map((f) => ({ type: "address", key: `a:${f.id}`, label: f.place_name, coords: f.center })),
+        ]);
+      } catch (err) {
+        console.error("Stedsforslag feilet:", err);
+      }
+    }, GEOCODE_DELAY_MS);
   };
 
+  const choose = (s) => {
+    setSearchQuery(s.label);
+    setSuggestions([]);
+    setActiveIndex(-1);
+    const map = mapRef.current;
+    if (!map) return;
+    if (s.type === "glacier") {
+      if (s.bounds && !s.bounds.isEmpty()) map.fitBounds(s.bounds, { padding: 60, maxZoom: 12 });
+      else if (s.center) map.flyTo({ center: s.center, zoom: 11, speed: 2 });
+      else handleSearch();
+    } else if (s.coords) {
+      map.flyTo({ center: s.coords, zoom: 12, speed: 2 });
+    }
+  };
+
+  const onKeyDown = (e) => {
+    if (e.key === "ArrowDown" && suggestions.length) {
+      e.preventDefault();
+      setActiveIndex((i) => (i + 1) % suggestions.length);
+    } else if (e.key === "ArrowUp" && suggestions.length) {
+      e.preventDefault();
+      setActiveIndex((i) => (i <= 0 ? suggestions.length - 1 : i - 1));
+    } else if (e.key === "Enter") {
+      e.preventDefault();
+      if (activeIndex >= 0 && suggestions[activeIndex]) choose(suggestions[activeIndex]);
+      else handleSearch();
+    } else if (e.key === "Escape") {
+      setSuggestions([]);
+    }
+  };
 
   return (
-    <div className="search-bar-container">
-      <div style={{ position: "relative", width: "100%" }}>
+    <div className="map-search" role="search">
+      <form
+        className="map-search-row"
+        onSubmit={(e) => {
+          e.preventDefault();
+          handleSearch();
+        }}
+      >
+        <svg className="map-search-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+          <circle cx="11" cy="11" r="7" />
+          <path d="M20 20l-3.5-3.5" />
+        </svg>
         <input
-          type="text"
-          placeholder="Search glaciers or addresses (NO/SE)…"
+          type="search"
           value={searchQuery}
-          onChange={(e) => updateSuggestions(e.target.value)}
-          onKeyDown={(e) => e.key === "Enter" && handleSearch()}
+          placeholder="Søk etter isbre eller sted…"
+          aria-label="Søk etter isbre eller sted"
+          aria-autocomplete="list"
+          aria-controls="map-search-results"
+          onChange={(e) => {
+            setMessage("");
+            updateSuggestions(e.target.value);
+          }}
+          onKeyDown={onKeyDown}
         />
-        {suggestions.length > 0 && (
-          <ul className="dropdown-suggestions">
-            {suggestions.map((s) => (
-              <li
-                key={s.key}
-                onClick={() => {
-                  setSearchQuery(s.label);
-                  setSuggestions([]);
-                  const map = mapRef.current;
-                  if (!map) return;
+        <button type="submit" className="map-search-button">Søk</button>
+      </form>
 
-                  if (s.type === "glacier") {
-                    if (s.bounds && !s.bounds.isEmpty()) {
-                      map.fitBounds(s.bounds, { padding: 40, maxZoom: 12 });
-                    } else if (s.center) {
-                      map.flyTo({ center: s.center, zoom: 9, speed: 2 });
-                    } else {
-                      handleSearch();
-                    }
-                  } else if (s.type === "address" && s.coords) {
-                    map.flyTo({ center: s.coords, zoom: 9, speed: 2 });
-                  }
-                }}
+      {suggestions.length > 0 && (
+        <ul className="map-search-results" id="map-search-results" role="listbox">
+          {suggestions.map((s, i) => (
+            <li key={s.key} role="option" aria-selected={i === activeIndex}>
+              <button
+                type="button"
+                className={`map-search-result ${i === activeIndex ? "is-active" : ""}`}
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => choose(s)}
               >
-                {s.type === "glacier" ? `🧊 ${s.label}` : `📍 ${s.label}`}
-              </li>
-            ))}
-          </ul>
-        )}
-      </div>
-      <button onClick={handleSearch}>Search</button>
+                <span className={`map-search-kind ${s.type === "glacier" ? "is-glacier" : ""}`}>
+                  {s.type === "glacier" ? "Isbre" : "Sted"}
+                </span>
+                <span className="map-search-label">{s.label}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      {message && <p className="map-search-message">{message}</p>}
     </div>
   );
 };

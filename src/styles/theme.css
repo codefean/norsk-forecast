@@ -1,0 +1,196 @@
+/* =========================================================
+   Norsk Landslide Map — design tokens (shared with the Alaska and Juneau dashboards)
+   Loaded last (see src/index.js) so it wins over older page CSS.
+   ========================================================= */
+
+/* Fonts are loaded in public/index.html:
+   - Aptos is used when the visitor has it installed (Windows 11 / Microsoft 365).
+   - Everyone else gets Albert Sans, a free web font with very similar
+     proportions, so headings and numbers look the same for all visitors. */
+
+:root {
+  /* Colour */
+  --c-bg: #0a1c2e;
+  --c-bg-deep: #071523;
+  --c-surface: #10283f;
+  --c-surface-2: #12304b;
+  --c-line: rgba(255, 255, 255, 0.08);
+  --c-line-strong: rgba(255, 255, 255, 0.16);
+  --c-text: #e8f1f8;
+  --c-text-2: #c9d8e5;
+  --c-muted: #9fb4c7;
+  --c-accent: #6fd3e8;
+  --c-accent-hover: #a9e8f4;
+  --c-accent-ink: #0a1c2e;
+
+  /* Overlay panels on the map */
+  --c-panel: rgba(7, 21, 35, 0.88);
+  --c-panel-border: rgba(255, 255, 255, 0.14);
+
+  /* Type */
+  --font-display: Aptos, "Aptos Display", "Albert Sans", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --font-body: Inter, "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif;
+
+  /* Shape */
+  --radius-sm: 8px;
+  --radius: 12px;
+  --radius-lg: 16px;
+  /* Header and page content share the same side margin so their left edges line up */
+  --container: 1640px;
+  --gutter: clamp(16px, 2.5vw, 40px);
+  --shadow: 0 10px 30px rgba(0, 0, 0, 0.25);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  height: auto;
+  min-height: 100%;
+  display: block;
+  background: var(--c-bg);
+}
+
+body {
+  font-family: var(--font-body);
+  color: var(--c-text);
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  -webkit-text-size-adjust: 100%;
+}
+
+h1,
+h2,
+h3,
+h4 {
+  font-family: var(--font-display);
+  line-height: 1.15;
+  letter-spacing: -0.01em;
+}
+
+img {
+  max-width: 100%;
+}
+
+a {
+  color: var(--c-accent);
+}
+
+a:hover {
+  color: var(--c-accent-hover);
+}
+
+:focus-visible {
+  outline: 2px solid var(--c-accent);
+  outline-offset: 2px;
+}
+
+/* ---------- Shared building blocks ---------- */
+
+.container {
+  width: 100%;
+  max-width: var(--container);
+  margin-left: auto;
+  margin-right: auto;
+  padding-left: var(--gutter);
+  padding-right: var(--gutter);
+}
+
+.eyebrow {
+  display: inline-block;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--c-accent);
+}
+
+.page-hero {
+  padding: clamp(40px, 7vw, 72px) 0 clamp(24px, 4vw, 40px);
+  border-bottom: 1px solid var(--c-line);
+  background:
+    radial-gradient(1200px 400px at 85% -10%, rgba(111, 211, 232, 0.10), transparent 60%),
+    var(--c-bg);
+}
+
+.page-hero h1 {
+  margin: 10px 0 12px;
+  font-size: clamp(2rem, 4.5vw, 3rem);
+  font-weight: 700;
+}
+
+.page-hero p {
+  margin: 0;
+  max-width: 720px;
+  font-size: clamp(1rem, 1.6vw, 1.125rem);
+  color: var(--c-text-2);
+}
+
+.card {
+  background: var(--c-surface);
+  border: 1px solid var(--c-line);
+  border-radius: var(--radius-lg);
+}
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 48px;
+  padding: 0 22px;
+  border-radius: 10px;
+  border: 1px solid transparent;
+  font-family: var(--font-body);
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease;
+}
+
+.btn-primary {
+  background: var(--c-accent);
+  color: var(--c-accent-ink);
+}
+
+.btn-primary:hover {
+  background: var(--c-accent-hover);
+  color: var(--c-accent-ink);
+}
+
+.btn-ghost {
+  border-color: rgba(255, 255, 255, 0.35);
+  color: var(--c-text);
+  background: transparent;
+}
+
+.btn-ghost:hover {
+  border-color: var(--c-accent);
+  color: var(--c-accent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition: none !important;
+    animation: none !important;
+  }
+}
+
+/* Mapbox attribution sits on a light strip: keep its text dark and readable */
+.mapboxgl-ctrl-attrib,
+.mapboxgl-ctrl-attrib-inner,
+.mapboxgl-ctrl-attrib a {
+  color: rgba(0, 0, 0, 0.85) !important;
+  font-family: var(--font-body);
+}
